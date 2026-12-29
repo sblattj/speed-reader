@@ -46,6 +46,8 @@ bun test
 bun run package   # also zips release assets into release/
 ```
 
+The built `dist/content.js` is minified. The code to read and edit is in `src/`.
+
 To cut a release, bump `version` in `extension/manifest.json`, then push a
 matching tag (`git tag v1.2.0 && git push origin v1.2.0`). The release workflow
 builds, tests, and publishes the zip, page, and installer.

@@ -45,8 +45,11 @@ export function chunkPhrases(doc) {
   var n = words.length;
   var chunks = [];
   var i = 0;
+  var h = -1;
   while (i < n) {
-    var h = findNextHardBoundary(doc, i);
+    // The boundary found for an earlier chunk still holds until i passes
+    // it, so each word is scanned once however long the sentence is.
+    if (h < i) h = findNextHardBoundary(doc, i);
     var remaining = h - i + 1;
     var effectiveCap = (remaining === 6) ? 3 : 5;
     var end = i;

@@ -604,9 +604,9 @@ textarea {
     var paragraphEndIndices = new Set;
     paragraphs.forEach(function(paraText) {
       var ws = splitWords(paraText);
-      ws.forEach(function(w, i2) {
+      ws.forEach(function(w, i) {
         words.push(w);
-        if (i2 === ws.length - 1)
+        if (i === ws.length - 1)
           paragraphEndIndices.add(words.length - 1);
       });
     });
@@ -658,8 +658,10 @@ textarea {
     var n = words.length;
     var chunks = [];
     var i = 0;
+    var h = -1;
     while (i < n) {
-      var h = findNextHardBoundary(doc, i);
+      if (h < i)
+        h = findNextHardBoundary(doc, i);
       var remaining = h - i + 1;
       var effectiveCap = remaining === 6 ? 3 : 5;
       var end = i;
@@ -1210,17 +1212,22 @@ textarea {
     var wpmValueEl = container.querySelector("#wpmValue");
     var modeButtons = modeSwitchEl.querySelectorAll("button");
     var chunkButtons = chunkSwitchEl.querySelectorAll("button");
-    var pacerSpans = [];
+    var pacerSpans = null;
     var highlightedEls = [];
     var currentDoc = null;
-    function onPacerWordClick(e) {
-      var idx = Number(e.currentTarget.dataset.idx);
-      player.jumpToIndex(idx);
+    function onPacerClick(e) {
+      var el = e.target;
+      if (el && el.dataset && el.dataset.idx !== undefined) {
+        player.jumpToIndex(Number(el.dataset.idx));
+      }
+    }
+    function clearPacerDom() {
+      pacerTextEl.textContent = "";
+      pacerSpans = null;
+      highlightedEls = [];
     }
     function buildPacerDom(doc) {
-      pacerTextEl.textContent = "";
       pacerSpans = new Array(doc.words.length);
-      highlightedEls = [];
       var idx = 0;
       doc.paragraphs.forEach(function(paraText) {
         var p = document.createElement("p");
@@ -1230,7 +1237,6 @@ textarea {
           span.className = "pw";
           span.textContent = w;
           span.dataset.idx = String(idx);
-          span.addEventListener("click", onPacerWordClick);
           p.appendChild(span);
           pacerSpans[idx] = span;
           idx++;
@@ -1278,6 +1284,8 @@ textarea {
       chunkPhraseTextEl.textContent = text;
     }
     function renderPacerChunk(chunkIndices) {
+      if (!pacerSpans)
+        buildPacerDom(currentDoc);
       highlightedEls.forEach(function(el) {
         el.classList.remove("current");
       });
@@ -1316,7 +1324,7 @@ textarea {
       callbacks: {
         onDocLoaded: function(doc, hasWords) {
           currentDoc = doc;
-          buildPacerDom(doc);
+          clearPacerDom();
           btnPlay.disabled = !hasWords;
           btnBack.disabled = !hasWords;
           btnForward.disabled = !hasWords;
@@ -1358,6 +1366,8 @@ textarea {
           });
           showActiveView(mode);
           updateChunkControlsForMode(mode);
+          if (mode === "pacer" && !pacerSpans && currentDoc)
+            buildPacerDom(currentDoc);
         },
         onChunkSizeChange: function(n) {
           chunkButtons.forEach(function(b) {
@@ -1399,6 +1409,7 @@ textarea {
     updateChunkControlsForMode(savedMode);
     wpmSlider.value = String(savedWpm);
     updateWpmLabel(savedWpm);
+    pacerTextEl.addEventListener("click", onPacerClick);
     modeButtons.forEach(function(b) {
       b.addEventListener("click", function() {
         player.setMode(b.dataset.mode);
@@ -1469,6 +1480,9 @@ textarea {
     return {
       loadText: function(text) {
         return player.loadText(text);
+      },
+      jumpToIndex: function(idx) {
+        player.jumpToIndex(idx);
       },
       getTitle: function() {
         return initialText.title || null;

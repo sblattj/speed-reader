@@ -158,19 +158,28 @@ export async function mount(container, options) {
   var modeButtons = modeSwitchEl.querySelectorAll("button");
   var chunkButtons = chunkSwitchEl.querySelectorAll("button");
 
-  var pacerSpans = [];
+  // null until Pacer mode first renders the current document: a span per
+  // word is most of the reader's DOM, and the other modes never show it.
+  var pacerSpans = null;
   var highlightedEls = [];
   var currentDoc = null;
 
-  function onPacerWordClick(e) {
-    var idx = Number(e.currentTarget.dataset.idx);
-    player.jumpToIndex(idx);
+  function onPacerClick(e) {
+    var el = e.target;
+    // Only the word spans carry data-idx.
+    if (el && el.dataset && el.dataset.idx !== undefined) {
+      player.jumpToIndex(Number(el.dataset.idx));
+    }
+  }
+
+  function clearPacerDom() {
+    pacerTextEl.textContent = "";
+    pacerSpans = null;
+    highlightedEls = [];
   }
 
   function buildPacerDom(doc) {
-    pacerTextEl.textContent = "";
     pacerSpans = new Array(doc.words.length);
-    highlightedEls = [];
     var idx = 0;
     doc.paragraphs.forEach(function (paraText) {
       var p = document.createElement("p");
@@ -180,7 +189,6 @@ export async function mount(container, options) {
         span.className = "pw";
         span.textContent = w;
         span.dataset.idx = String(idx);
-        span.addEventListener("click", onPacerWordClick);
         p.appendChild(span);
         pacerSpans[idx] = span;
         idx++;
@@ -227,6 +235,7 @@ export async function mount(container, options) {
   }
 
   function renderPacerChunk(chunkIndices) {
+    if (!pacerSpans) buildPacerDom(currentDoc);
     highlightedEls.forEach(function (el) { el.classList.remove("current"); });
     highlightedEls = chunkIndices.map(function (i) { return pacerSpans[i]; }).filter(Boolean);
     highlightedEls.forEach(function (el) { el.classList.add("current"); });
@@ -264,7 +273,7 @@ export async function mount(container, options) {
     callbacks: {
       onDocLoaded: function (doc, hasWords) {
         currentDoc = doc;
-        buildPacerDom(doc);
+        clearPacerDom();
         btnPlay.disabled = !hasWords;
         btnBack.disabled = !hasWords;
         btnForward.disabled = !hasWords;
@@ -306,6 +315,8 @@ export async function mount(container, options) {
         });
         showActiveView(mode);
         updateChunkControlsForMode(mode);
+        // A finished session renders no chunk, so build the text here too.
+        if (mode === "pacer" && !pacerSpans && currentDoc) buildPacerDom(currentDoc);
       },
       onChunkSizeChange: function (n) {
         chunkButtons.forEach(function (b) {
@@ -350,6 +361,8 @@ export async function mount(container, options) {
   updateChunkControlsForMode(savedMode);
   wpmSlider.value = String(savedWpm);
   updateWpmLabel(savedWpm);
+
+  pacerTextEl.addEventListener("click", onPacerClick);
 
   modeButtons.forEach(function (b) {
     b.addEventListener("click", function () {
@@ -427,6 +440,7 @@ export async function mount(container, options) {
 
   return {
     loadText: function (text) { return player.loadText(text); },
+    jumpToIndex: function (idx) { player.jumpToIndex(idx); },
     getTitle: function () { return initialText.title || null; }
   };
 }

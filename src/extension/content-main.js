@@ -769,14 +769,12 @@ import overlayCssText from "./overlay.css";
       return;
     }
 
-    var currentPacerWord = currentWord > 0
-      ? shadow.querySelector('.pw[data-idx="' + (currentWord - 1) + '"]')
-      : null;
     if (hostEl) hostEl.setAttribute("data-last-picker-resume-playback", "false");
-    if (currentPacerWord) {
+    if (currentWord > 0) {
+      // Jumping to the current word cancels the countdown.
       pickerResumePlayback = true;
       if (hostEl) hostEl.setAttribute("data-last-picker-resume-playback", "true");
-      currentPacerWord.click();
+      readerHandle.jumpToIndex(currentWord - 1);
       if (hostEl) {
         hostEl.setAttribute(
           "data-last-picker-player-state",

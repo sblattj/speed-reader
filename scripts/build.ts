@@ -65,7 +65,7 @@ async function buildExtensionBundle(): Promise<string> {
     entrypoints: [EXT_ENTRY_PATH],
     format: "iife",
     target: "browser",
-    minify: false,
+    minify: true,
     loader: { ".css": "text" }
   });
   if (!result.success) {
@@ -234,6 +234,17 @@ function gateScriptSyntax(html: string): GateResult {
   }
 }
 
+// A readable bundle indents its statements; a minified one has no such line
+// (the CSS strings keep their newlines). Fails if minify is switched off.
+function gateContentMinified(contentJs: string): GateResult {
+  const indented = (contentJs.match(/^ +(var|function|return|if)\b/gm) || []).length;
+  return {
+    name: "content-js-minified",
+    ok: indented === 0,
+    detail: indented + " indented statement lines"
+  };
+}
+
 function gateChunkerDistribution(): GateResult {
   const doc = tokenizeText(SAMPLE_TEXT);
   const chunks = chunkPhrases(doc);
@@ -309,6 +320,7 @@ async function main() {
     gateChunkerDistribution(),
     gateDashAndWordScan(html),
     gateNodeCheck("content-js-syntax", DIST_CONTENT_PATH),
+    gateContentMinified(contentJs),
     gateNodeCheck("background-js-syntax", DIST_BACKGROUND_PATH),
     gateNodeCheck("grant-js-syntax", join(DIST_DIR, "grant.js")),
     gateDashAndWordScan(readFileSync(join(DIST_DIR, "grant.html"), "utf8")),
